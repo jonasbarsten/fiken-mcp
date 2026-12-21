@@ -15,7 +15,7 @@ const EXPECTED = [
   "create_purchase_draft", "list_purchase_drafts", "create_purchase_from_draft",
   "get_project", "create_project", "update_project", "get_product", "create_product", "update_product",
   "update_contact", "list_contact_persons", "add_contact_person",
-  "list_invoice_drafts", "get_invoice_draft", "update_invoice_draft", "get_counters", "initialize_counter",
+  "list_invoice_drafts", "get_invoice_draft", "get_invoice_draft_attachments", "attach_file_to_invoice_draft", "update_invoice_draft", "get_counters", "initialize_counter",
   "list_credit_notes", "get_credit_note", "send_credit_note",
   "create_offer_draft", "create_offer_from_draft", "send_offer", "list_offers", "list_offer_drafts",
   "create_order_confirmation_draft", "create_order_confirmation_from_draft", "list_order_confirmations", "list_order_confirmation_drafts",

@@ -144,7 +144,7 @@ export function buildPreview(op: Operation, args: Record<string, unknown>): Prev
     .map(([key, value]) => ({ label: LABELS[key] ?? key, value: cell(key, value, currency) }));
 
   // Show the effective upload name, not a misleading extension or path.
-  if (op.name === "upload_inbox_document" && parsed.success && typeof data.filename === "string" && typeof data.contentBase64 === "string") {
+  if (["upload_inbox_document", "attach_file_to_invoice_draft"].includes(op.name) && parsed.success && typeof data.filename === "string" && typeof data.contentBase64 === "string") {
     const bytes = decodeDirectUpload(data.contentBase64);
     const detected = bytes && detectType(bytes);
     const name = summary.find((s) => s.label === LABELS.filename);

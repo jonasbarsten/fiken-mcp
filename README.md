@@ -361,7 +361,15 @@ be used as `inboxDocumentId` for a purchase or with
 `attach_inbox_document` via `fiken_write` for an invoice. Issuing and
 sending invoices are separate operations; send with
 `includeDocumentAttachments: true` to include the attached files.
-This operation is available on the full connector or a write-enabled
+To attach a compact file directly to an unissued invoice draft, use
+`attach_file_to_invoice_draft` via `fiken_write` (concept `invoice_drafts`):
+`companySlug`, `draftId`, `filename`, `contentBase64`, optional
+`comment`. It uses the authenticated draft attachments endpoint, not the
+inbox, and neither issues nor sends the invoice. Check the resulting
+attachments with `get_invoice_draft_attachments` via `fiken_read`.
+The same byte limit, validation and redacted preview apply.
+
+This inbox operation is available on the full connector or a write-enabled
 connection with `inbox` selected. If Fiken accepted a file but the returned
 ID is missing, check `list_inbox` before retrying. Use the widget or ticket
 route for larger files.

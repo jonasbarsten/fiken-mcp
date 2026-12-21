@@ -1,5 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { decodeDirectUpload, directUploadProblem, MAX_DIRECT_BASE64_LENGTH } from "../../upload/direct.js";
+import { detectType, safeFilename } from "../../upload/detect.js";
 import { defineOperation, type Operation } from "../operations.js";
 import { errorText, toolJson, type ToolContext } from "../context.js";
 import { companySlug, CONFIRM, defined, gatewayCall, INVOICE_ID_SOURCES, isoDate, ORE, paged, paging, toolText, withCompany } from "./common.js";
@@ -236,11 +238,65 @@ export const invoicesOperations: Operation[] = [
     kind: "read",
     destructive: false,
     title: "Get invoice draft",
-    description: `A single invoice draft by id, with its lines. ${LINE_MONEY}`,
+    description: `A single invoice draft by id, with its lines. ${LINE_MONEY} Use get_invoice_draft_attachments (via fiken_read) for its attachment list.`,
     input: z.object({ companySlug, draftId: z.number().int().describe(`Draft id, ${DRAFT_ID_SOURCES}`) }),
     async run(ctx, { companySlug: slug, draftId }) {
       return withCompany(ctx, slug, async () => {
         return toolJson(trimDraftDetail(await ctx.fiken.json<FikenDraft>(`/companies/${slug}/invoices/drafts/${draftId}`)));
+      });
+    },
+  }),
+
+  defineOperation({
+    name: "get_invoice_draft_attachments",
+    concept: "invoice_drafts",
+    kind: "read",
+    destructive: false,
+    title: "List attachments on invoice draft",
+    description: "List attached documents on an unissued invoice draft, including their UUIDs and filenames.",
+    input: z.object({ companySlug, draftId: z.number().int().positive().describe(`Draft id, ${DRAFT_ID_SOURCES}`) }),
+    async run(ctx, { companySlug: slug, draftId }) {
+      return withCompany(ctx, slug, async () => {
+        const items = await ctx.fiken.json<Array<{ uuid: string; filename: string; type?: string; identifier?: string; comment?: string }>>(
+          `/companies/${slug}/invoices/drafts/${draftId}/attachments`,
+        );
+        return toolJson({ draftId, items: items.map(({ uuid, filename, type, identifier, comment }) => ({ uuid, filename, type, identifier, comment })) });
+      });
+    },
+  }),
+
+  defineOperation({
+    name: "attach_file_to_invoice_draft",
+    concept: "invoice_drafts",
+    kind: "write",
+    destructive: true,
+    title: "Attach file directly to invoice draft",
+    description:
+      "Attach a small, existing or agent-generated PDF, PNG, JPEG or GIF directly to an unissued invoice draft. No inbox upload or picker is needed; " +
+      "the draft remains a draft and is not issued or sent. Encode the exact file bytes programmatically as standard base64 (maximum 1 MiB decoded). " +
+      "Check get_invoice_draft_attachments (via fiken_read) before retrying a possibly successful request. " + CONFIRM,
+    input: z.object({
+      companySlug,
+      draftId: z.number().int().positive().describe(`Draft id, ${DRAFT_ID_SOURCES}`),
+      filename: z.string().min(1).max(255).describe("Original file basename, with extension; sanitized and corrected using the detected file type"),
+      contentBase64: z.string().max(MAX_DIRECT_BASE64_LENGTH).superRefine((value, ctx) => {
+        const problem = directUploadProblem(value);
+        if (problem) ctx.addIssue({ code: "custom", message: problem });
+      }).describe("Exact file bytes, canonical standard base64 (including padding when required); maximum 1 MiB decoded"),
+      comment: z.string().max(1000).optional().describe("Optional comment on the draft attachment"),
+    }),
+    async run(ctx, { companySlug: slug, draftId, filename: rawName, contentBase64, comment }) {
+      const bytes = decodeDirectUpload(contentBase64);
+      const detected = bytes && detectType(bytes);
+      if (!bytes || !detected) return toolText("Invalid or unsupported file.");
+      const filename = safeFilename(rawName, detected.ext);
+      const form = new FormData();
+      form.set("filename", filename);
+      form.set("file", new Blob([bytes], { type: detected.mime }), filename);
+      if (comment !== undefined) form.set("comment", comment);
+      return withCompany(ctx, slug, async () => {
+        await ctx.fiken.attach(`/companies/${slug}/invoices/drafts/${draftId}/attachments`, form);
+        return toolJson({ draftId, filename, size: bytes.length, type: detected.mime });
       });
     },
   }),
