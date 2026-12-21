@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Operation } from "./operations.js";
 import { checkJournalLines } from "./tools/ledger.js";
+import { decodeDirectUpload } from "../upload/direct.js";
+import { detectType, safeFilename } from "../upload/detect.js";
 
 export interface Preview {
   operation: string;
@@ -48,6 +50,8 @@ const LABELS: Record<string, string> = {
   paymentAccount: "Betalingskonto",
   paymentDate: "Betalingsdato",
   inboxDocumentId: "Vedlegg (innboks-id)",
+  filename: "Filnavn",
+  contentBase64: "Filinnhold",
   projectId: "Prosjekt (id)",
   currency: "Valuta",
   fee: "Gebyr",
@@ -89,6 +93,12 @@ export function previewRef(operation: string, args: Record<string, unknown>): st
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function cell(key: string, value: unknown, currency?: string): string {
+  // Never echo file contents into either the Markdown or structured preview,
+  // even if the supplied value failed schema validation.
+  if (key === "contentBase64") {
+    const bytes = typeof value === "string" ? decodeDirectUpload(value) : undefined;
+    return bytes ? `${bytes.length} bytes; SHA-256: ${createHash("sha256").update(bytes).digest("hex")}` : "Ugyldig filinnhold (skjult)";
+  }
   if (value === undefined || value === null) return "";
   if (MONEY.has(key) && typeof value === "number") return formatAmount(value, currency);
   return typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -133,6 +143,13 @@ export function buildPreview(op: Operation, args: Record<string, unknown>): Prev
     .sort(([a], [b]) => summaryRank(a) - summaryRank(b))
     .map(([key, value]) => ({ label: LABELS[key] ?? key, value: cell(key, value, currency) }));
 
+  // Show the effective upload name, not a misleading extension or path.
+  if (op.name === "upload_inbox_document" && parsed.success && typeof data.filename === "string" && typeof data.contentBase64 === "string") {
+    const bytes = decodeDirectUpload(data.contentBase64);
+    const detected = bytes && detectType(bytes);
+    const name = summary.find((s) => s.label === LABELS.filename);
+    if (detected && name) name.value = safeFilename(data.filename, detected.ext);
+  }
   const preview: Preview = { operation: op.name, title: op.title, summary, checks: "ok", ref: previewRef(op.name, data) };
   if (typeof data.companySlug === "string") preview.companySlug = data.companySlug;
   const lines = linesTable(data.lines, currency);

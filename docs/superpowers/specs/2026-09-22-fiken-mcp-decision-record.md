@@ -458,3 +458,16 @@ changed, and what it left open:
   flood costs Lambda seconds and nothing else; a negative cache is
   just-in-case code until abuse is seen. The document is buffered before
   the 16 KB check for the same reason.
+
+## Direct upload fallback (2026-12-21)
+
+Revisit the base64 decision for compact agent-generated documents: some
+MCP clients can encode an already-available file programmatically and pass
+the exact bytes through the connector, but cannot reach the ticketed HTTP
+upload route. A picker is not useful for an unattended workflow. Add an
+inbox-only write operation, `upload_inbox_document`, with a deliberately
+small 1 MiB decoded cap to leave room for MCP JSON/Lambda overhead. The
+existing picker and ticket paths remain the preferred routes for large
+receipts. No chunk assembly, URL fetching, or file storage is introduced.
+Use the existing authenticated Fiken client, write permissions and
+preview/approval process; never echo the file payload in previews.
