@@ -18,6 +18,7 @@ import { purchasesOperations } from "./tools/purchases.js";
 import { recurringOperations } from "./tools/recurring.js";
 import { salesOperations } from "./tools/sales.js";
 import { timeOperations } from "./tools/time.js";
+import { unstableOperations } from "./tools/unstable.js";
 import { usageOperations } from "./tools/usage.js";
 
 /** Every operation, in the order the tools were registered before the registry existed. */
@@ -42,6 +43,7 @@ export const OPERATIONS: readonly Operation[] = [
   ...ledgerOperations,
   ...usageOperations,
   ...helpOperations,
+  ...unstableOperations,
 ];
 
 const BY_NAME = new Map(OPERATIONS.map((op) => [op.name, op]));

@@ -48,6 +48,13 @@ export interface FikenClient {
    * anything else is refused before any request, so the token never leaves Fiken. Caps at 10 MB.
    */
   download(url: string): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string | null }>;
+  /**
+   * GETs one of the undocumented endpoints of Fiken's own web app (`webBaseUrl` + a path under `/data/foretak/`),
+   * with the user's token, through the queue. Read-only and unstable: Fiken can change these at any time.
+   * Redirects are not followed, so the token never travels on to a login page. Any other path is refused
+   * before any request.
+   */
+  internalGet(path: string): Promise<Response>;
 }
 
 export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
@@ -76,6 +83,8 @@ export function createFikenClient(opts: {
   baseUrl: string;
   /** Fiken's file host (documentUrl, downloadUrl); only download() goes there. */
   fileBaseUrl?: string;
+  /** Fiken's own web app; only internalGet() goes there. */
+  webBaseUrl?: string;
   accessToken: string;
   fetch: typeof fetch;
   queue?: FikenQueue;
@@ -175,6 +184,14 @@ export function createFikenClient(opts: {
         if (signal.aborted && !(err instanceof FikenError)) throw new FikenError(504, "Fiken did not deliver the file in time");
         throw err;
       }
+    },
+    async internalGet(path: string) {
+      if (opts.webBaseUrl === undefined) throw new FikenError(400, "Fiken's web app address is not configured");
+      // No "..", "//", query or fragment: the request stays under /data/foretak/ on Fiken's own host.
+      if (!/^\/data\/foretak\/[A-Za-z0-9_\-/]+$/.test(path) || path.includes("//")) {
+        throw new FikenError(400, "refusing to fetch a path outside /data/foretak/");
+      }
+      return fetchFikenUrl(`${opts.webBaseUrl}${path}`, { redirect: "manual", signal: AbortSignal.timeout(opts.downloadTimeoutMs ?? DOWNLOAD_TIMEOUT_MS) });
     },
   };
 }

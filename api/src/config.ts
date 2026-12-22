@@ -15,6 +15,8 @@ export interface Config {
   fikenBaseUrl: string;
   /** Where Fiken serves files (inbox documentUrl, attachment downloadUrl); download() may send the token here too. */
   fikenFileBaseUrl: string;
+  /** Fiken's own web app, whose undocumented `/data` endpoints the unstable probe reads. */
+  fikenWebBaseUrl: string;
   fikenOAuthBaseUrl: string;
   fetch: typeof fetch;
   usage: UsageStore;
@@ -66,6 +68,7 @@ export async function loadConfig(deps: { env?: NodeJS.ProcessEnv; ssm?: SsmLike;
     userSalt: saltFromHex(get("user_salt")),
     fikenBaseUrl: "https://api.fiken.no/api/v2",
     fikenFileBaseUrl: "https://fiken.no/api/v2",
+    fikenWebBaseUrl: "https://fiken.no",
     fikenOAuthBaseUrl: "https://fiken.no/oauth",
     fetch: deps.fetch ?? globalThis.fetch,
     usage: dynamoUsageStore(DynamoDBDocumentClient.from(new DynamoDBClient({})), usageTableName),
@@ -81,6 +84,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     userSalt: saltFromHex("2".repeat(64)),
     fikenBaseUrl: "https://api.fiken.test/api/v2",
     fikenFileBaseUrl: "https://fiken.test/api/v2",
+    fikenWebBaseUrl: "https://fiken.test",
     fikenOAuthBaseUrl: "https://fiken.test/oauth",
     fetch: async () => new Response("unexpected fetch", { status: 500 }),
     usage: memoryUsageStore(),
