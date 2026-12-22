@@ -4,6 +4,7 @@ import type { Config } from "../config.js";
 import { log } from "../log.js";
 import { BlobError } from "../crypto/blob.js";
 import { createFikenClient, FikenError } from "../fiken/client.js";
+import { SEGMENTS } from "../mcp/tools/attachments.js";
 import { detectType, safeFilename } from "./detect.js";
 import { readUploadTicket } from "./ticket.js";
 
@@ -87,14 +88,22 @@ export function uploadRoutes(cfg: Config): Hono {
     const filename = safeFilename(decodeFilename(c.req.header("x-filename") ?? ""), detected.ext);
 
     const form = new FormData();
-    form.append("name", filename);
     form.append("filename", filename);
-    form.append("description", "Uploaded via Fiken MCP");
     form.append("file", new Blob([bytes], { type: detected.mime }), filename);
 
     const fiken = createFikenClient({ baseUrl: cfg.fikenBaseUrl, accessToken: ticket.fikenAccessToken, fetch: cfg.fetch });
 
     try {
+      const { target } = ticket;
+      if (target) {
+        // Straight onto the booking: the file never becomes an inbox document.
+        const segment = SEGMENTS[target.key];
+        const flags = segment === "purchases" || segment === "sales" ? { attachToSale: target.attachToSale, attachToPayment: target.attachToPayment } : undefined;
+        await fiken.attach(`/companies/${ticket.companySlug}/${segment}/${target.id}/attachments`, form, flags);
+        return c.json({ attachedTo: { [target.key]: target.id }, name: filename, size: bytes.length, type: detected.mime }, 201);
+      }
+      form.append("name", filename);
+      form.append("description", "Uploaded via Fiken MCP");
       const result = await fiken.upload(`/companies/${ticket.companySlug}/inbox`, form);
       // Inbox documents always carry a numeric id; a Location without one means Fiken answered unexpectedly.
       if (result.id === undefined) return c.json({ error: "fiken", status: 502, message: "missing document id" }, 502);

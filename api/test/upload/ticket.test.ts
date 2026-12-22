@@ -26,6 +26,16 @@ describe("upload ticket", () => {
     expect(() => readUploadTicket(cfg, issueUploadTicket(cfg, session(900), "demo", 1000), 1001)).toThrow(BlobError);
   });
 
+  it("carries the booking the file goes onto, when one is given", () => {
+    const now = Math.floor(Date.now() / 1000);
+    const target = { key: "purchaseId", id: 42, attachToSale: true, attachToPayment: false } as const;
+    const t = issueUploadTicket(cfg, session(now + 3600), "demo", now, target);
+    expect(readUploadTicket(cfg, t, now).target).toEqual(target);
+    expect(readUploadTicket(cfg, issueUploadTicket(cfg, session(now + 3600), "demo", now), now).target).toBeUndefined();
+    const journal = { key: "journalEntryId", id: 7, attachToSale: false, attachToPayment: false } as const;
+    expect(readUploadTicket(cfg, issueUploadTicket(cfg, session(now + 3600), "demo", now, journal), now).target).toEqual(journal);
+  });
+
   it("rejects other blob kinds and garbage", () => {
     expect(() => readUploadTicket(cfg, "garbage")).toThrow(BlobError);
     // Every blob is sealed with the same key ring, so only the kind tag keeps an

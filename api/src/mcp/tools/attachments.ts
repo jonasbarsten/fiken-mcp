@@ -27,7 +27,7 @@ export const targetSchema = {
 export type TargetArgs = { purchaseId?: number; saleId?: number; invoiceId?: number; journalEntryId?: number };
 type Target = { key: keyof TargetArgs; segment: string; id: number };
 
-const SEGMENTS: Record<keyof TargetArgs, string> = {
+export const SEGMENTS: Record<keyof TargetArgs, string> = {
   purchaseId: "purchases",
   saleId: "sales",
   invoiceId: "invoices",
