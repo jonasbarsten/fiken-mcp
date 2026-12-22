@@ -37,7 +37,7 @@ export async function connected(
   opts?: { usage?: UsageStore; session?: ToolContext["session"]; options?: ConnectorOptions; helpFetch?: typeof fetch },
 ) {
   const session: ToolContext["session"] = opts?.session ?? { fikenUnauthorized: false, wrote: false };
-  const fiken = createFikenClient({ baseUrl: "https://api.test/v2", fileBaseUrl: "https://files.test/v2", webBaseUrl: "https://web.test", accessToken: "tok", fetch: fetchImpl, queue: new FikenQueue(0), onWrite: () => { session.wrote = true; } });
+  const fiken = createFikenClient({ baseUrl: "https://api.test/v2", fileBaseUrl: "https://files.test/v2", accessToken: "tok", fetch: fetchImpl, queue: new FikenQueue(0), onWrite: () => { session.wrote = true; } });
   const server = createMcpServer({
     fiken,
     anonId: "anon",

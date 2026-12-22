@@ -471,3 +471,25 @@ existing picker and ticket paths remain the preferred routes for large
 receipts. No chunk assembly, URL fetching, or file storage is introduced.
 Use the existing authenticated Fiken client, write permissions and
 preview/approval process; never echo the file payload in previews.
+
+## Fiken's internal web endpoints (2026-12-22): ruled out
+
+Fiken's own screens use endpoints the public API lacks
+(`https://fiken.no/data/foretak/...`), for example re-invoicing a purchase
+to a customer. We tested reaching them from this server with a read-only
+probe (pull requests 82 and 83) and removed it again. Do not re-propose it.
+
+- The OAuth token is not accepted there: HTTP 401, the same answer a
+  made-up token or no token gets. Fiken's OAuth has no scopes and its
+  tokens are documented for `api.fiken.no` only.
+- Those endpoints accept only the browser session cookie. No sign-in flow
+  can hand that to a server: the user would have to paste the cookie
+  (rejected as user experience) or sign in through us with their Fiken
+  password (never). The cookie is a full login to every company the user
+  can reach, and passing it through the Lambda on a public server is not
+  acceptable either.
+- The endpoints are undocumented and unversioned.
+
+What is missing from the API is asked of Fiken instead. Calls to those
+endpoints belong in the user's own browser (an extension, or a local
+bridge to one), not in this server.

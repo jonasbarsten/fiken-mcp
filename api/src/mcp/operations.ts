@@ -24,7 +24,6 @@ export const CONCEPTS = {
   attachments: "Files attached to purchases, sales, invoices and journal entries",
   help: "Fiken's own help articles, and how they map to this connector",
   usage: "Your own usage counters on this server",
-  unstable: "Experiments against Fiken's own undocumented endpoints; may break or disappear at any time",
 } as const;
 export type Concept = keyof typeof CONCEPTS;
 
