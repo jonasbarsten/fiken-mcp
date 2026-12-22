@@ -8,11 +8,6 @@ import type { ToolContext } from "./context.js";
 import { type ConnectorOptions, parseConnectorOptions } from "./options.js";
 import { createMcpServer } from "./server.js";
 
-/** Request header carrying the user's Fiken browser session (the JSESSIONID cookie value) for the unstable probe. */
-export const WEB_SESSION_HEADER = "x-fiken-session";
-/** A cookie value and nothing that could add a second cookie or header. */
-const WEB_SESSION_VALUE = /^[A-Za-z0-9+/=_.-]{16,256}$/;
-
 export function mcpRoutes(cfg: Config): Hono {
   const app = new Hono();
   // One client for the container's lifetime, so its cache of Fiken's help is shared by every request.
@@ -40,12 +35,7 @@ export function mcpRoutes(cfg: Config): Hono {
     if ("error" in parsed) return c.json({ error: "invalid_connector_options", message: parsed.error }, 400);
     const options: ConnectorOptions = parsed.ok;
     const session: ToolContext["session"] = { fikenUnauthorized: false, wrote: false };
-    // Optional and experimental: the user's Fiken browser session for the unstable probe. Used for this request only, never stored or logged.
-    const webSession = c.req.header(WEB_SESSION_HEADER);
-    if (webSession !== undefined && !WEB_SESSION_VALUE.test(webSession)) {
-      return c.json({ error: "invalid_fiken_session", message: `${WEB_SESSION_HEADER} must be the value of Fiken's JSESSIONID cookie.` }, 400);
-    }
-    const fiken = createFikenClient({ baseUrl: cfg.fikenBaseUrl, fileBaseUrl: cfg.fikenFileBaseUrl, webBaseUrl: cfg.fikenWebBaseUrl, webSession, accessToken: claims.fikenAccessToken, fetch: cfg.fetch, onWrite: () => { session.wrote = true; } });
+    const fiken = createFikenClient({ baseUrl: cfg.fikenBaseUrl, fileBaseUrl: cfg.fikenFileBaseUrl, accessToken: claims.fikenAccessToken, fetch: cfg.fetch, onWrite: () => { session.wrote = true; } });
     const server = createMcpServer(
       { fiken, anonId: claims.anonId, fikenAccessToken: claims.fikenAccessToken, exp: claims.exp, usage: cfg.usage, session, help },
       cfg.publicUrl,

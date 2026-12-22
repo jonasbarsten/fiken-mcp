@@ -283,24 +283,6 @@ Operations by concept (`read` unless marked write):
   to look unusual cases up there first
 - `usage`: `my_usage` (your own pseudonymous monthly call counts on this
   server)
-- `unstable`: `unstable_probe_internal_api`. An experiment, not a feature.
-  Fiken's own screens use endpoints the public API does not have
-  (`https://fiken.no/data/foretak/...`), for example re-invoicing a
-  purchase to a customer. This read-only probe asks one of them (the
-  company's bank account list) and reports only the outcome: which login
-  was used, HTTP status, content type, any redirect and the item count. It
-  returns no accounting data, follows no redirect and writes nothing.
-  Result on 2026-12-22: the connector's normal OAuth login is refused there
-  (401); only a Fiken browser session is accepted. To test that from the
-  server, an MCP client can send the value of Fiken's `JSESSIONID` cookie
-  in an `x-fiken-session` request header next to its normal
-  `Authorization` header. The probe then sends that cookie, and not the
-  OAuth token, to `fiken.no`. The value is used for that one request and is
-  never stored, logged or returned. That cookie is a full login to every
-  company the user can reach in Fiken: it is never a tool argument and
-  should never be pasted into a conversation. Without the header nothing
-  changes. These endpoints are undocumented and can change without notice;
-  nothing may write through them until that is decided
 
 The `update_*` operations (contact, product, invoice draft) read the
 current record, overlay the fields you give and write it back, since
