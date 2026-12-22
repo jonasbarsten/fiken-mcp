@@ -50,11 +50,12 @@ export interface FikenClient {
   download(url: string): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string | null }>;
   /**
    * GETs one of the undocumented endpoints of Fiken's own web app (`webBaseUrl` + a path under `/data/foretak/`),
-   * with the user's token, through the queue. Read-only and unstable: Fiken can change these at any time.
-   * Redirects are not followed, so the token never travels on to a login page. Any other path is refused
+   * through the queue: with the user's browser session when the request brought one, otherwise with the
+   * user's token. `login` says which. Read-only and unstable: Fiken can change these at any time.
+   * Redirects are not followed, so the login never travels on to another page. Any other path is refused
    * before any request.
    */
-  internalGet(path: string): Promise<Response>;
+  internalGet(path: string): Promise<{ login: "session" | "oauth"; res: Response }>;
 }
 
 export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
@@ -85,6 +86,11 @@ export function createFikenClient(opts: {
   fileBaseUrl?: string;
   /** Fiken's own web app; only internalGet() goes there. */
   webBaseUrl?: string;
+  /**
+   * The user's Fiken browser session (the JSESSIONID cookie value), sent by the client per request and
+   * never stored. internalGet() uses it instead of the token; nothing else ever sees it.
+   */
+  webSession?: string;
   accessToken: string;
   fetch: typeof fetch;
   queue?: FikenQueue;
@@ -191,7 +197,13 @@ export function createFikenClient(opts: {
       if (!/^\/data\/foretak\/[A-Za-z0-9_\-/]+$/.test(path) || path.includes("//")) {
         throw new FikenError(400, "refusing to fetch a path outside /data/foretak/");
       }
-      return fetchFikenUrl(`${opts.webBaseUrl}${path}`, { redirect: "manual", signal: AbortSignal.timeout(opts.downloadTimeoutMs ?? DOWNLOAD_TIMEOUT_MS) });
+      const url = `${opts.webBaseUrl}${path}`;
+      const init: RequestInit = { redirect: "manual", signal: AbortSignal.timeout(opts.downloadTimeoutMs ?? DOWNLOAD_TIMEOUT_MS) };
+      const session = opts.webSession;
+      if (session === undefined) return { login: "oauth", res: await fetchFikenUrl(url, init) };
+      // With a browser session the request carries that cookie alone: the OAuth token stays on the API hosts.
+      const res = await queue.run(() => opts.fetch(url, { ...init, headers: { accept: "application/json", cookie: `JSESSIONID=${session}` } }));
+      return { login: "session", res };
     },
   };
 }
