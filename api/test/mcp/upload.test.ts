@@ -97,6 +97,28 @@ describe("upload tools", () => {
     expect(text).toContain("4 MB");
   });
 
+  const ticketIn = (text: string) => /x-ticket: ([^']+)'/.exec(text)![1]!;
+
+  it("get_upload_url with a booking id gives a ticket that attaches the file to that booking", async () => {
+    const c = await connectedWithUrl();
+    const r = await c.callTool({ name: "get_upload_url", arguments: { companySlug: "demo", purchaseId: 42 } });
+    const text = (r.content as Array<{ text: string }>)[0]!.text;
+    expect(text).toContain("purchase 42");
+    expect(text).toContain("never passes through the inbox");
+    expect(text).not.toContain("inboxDocumentId");
+    expect(readUploadTicket(testConfig(), ticketIn(text)).target).toEqual({ key: "purchaseId", id: 42, attachToSale: true, attachToPayment: false });
+    const plain = await c.callTool({ name: "get_upload_url", arguments: { companySlug: "demo" } });
+    expect(readUploadTicket(testConfig(), ticketIn((plain.content as Array<{ text: string }>)[0]!.text)).target).toBeUndefined();
+  });
+
+  it("get_upload_url refuses several booking ids, and a purchase attachment that documents nothing", async () => {
+    const c = await connectedWithUrl();
+    const text = async (args: Record<string, unknown>) =>
+      ((await c.callTool({ name: "get_upload_url", arguments: { companySlug: "demo", ...args } })).content as Array<{ text: string }>)[0]!.text;
+    expect(await text({ purchaseId: 1, saleId: 2 })).toBe("Give at most one of purchaseId, saleId, invoiceId, journalEntryId.");
+    expect(await text({ purchaseId: 1, attachToSale: false })).toBe("At least one of attachToSale and attachToPayment must be true.");
+  });
+
   it("registers no upload tools when the server is built without a public url", async () => {
     const fiken = createFikenClient({
       baseUrl: "https://api.test/v2",

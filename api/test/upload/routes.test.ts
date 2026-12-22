@@ -49,6 +49,46 @@ describe("POST /upload", () => {
     expect(new Headers(calls[0]?.init?.headers).get("authorization")).toBe("Bearer FA");
   });
 
+  it("puts the file straight onto the booking the ticket names, without touching the inbox", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const cfg = testConfig({
+      fetch: async (input, init) => {
+        calls.push({ url: String(input), init });
+        return new Response(null, { status: 201 });
+      },
+    });
+    const app = createApp(cfg);
+    const ticket = issueUploadTicket(cfg, claims(), "demo", undefined, { key: "purchaseId", id: 42, attachToSale: true, attachToPayment: false });
+    const res = await upload(app, PNG, { "x-ticket": ticket, "x-filename": "kvittering.png", "content-type": "image/png" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ attachedTo: { purchaseId: 42 }, name: "kvittering.png", size: PNG.length, type: "image/png" });
+    expect(calls).toHaveLength(1);
+    const url = new URL(calls[0]!.url);
+    expect(url.pathname.endsWith("/companies/demo/purchases/42/attachments")).toBe(true);
+    expect(url.searchParams.get("attachToSale")).toBe("true");
+    expect(url.searchParams.get("attachToPayment")).toBe("false");
+    const form = calls[0]!.init?.body as FormData;
+    expect(form.get("filename")).toBe("kvittering.png");
+    expect((form.get("file") as File).size).toBe(PNG.length);
+  });
+
+  it("sends no sale or payment flags for a journal entry, and reports Fiken's refusal", async () => {
+    const calls: string[] = [];
+    const cfg = testConfig({
+      fetch: async (input) => {
+        calls.push(String(input));
+        return new Response("no such entry", { status: 404 });
+      },
+    });
+    const app = createApp(cfg);
+    const ticket = issueUploadTicket(cfg, claims(), "demo", undefined, { key: "journalEntryId", id: 7, attachToSale: false, attachToPayment: false });
+    const res = await upload(app, PNG, { "x-ticket": ticket, "x-filename": "r.png", "content-type": "image/png" });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: "fiken", status: 404 });
+    expect(new URL(calls[0]!).pathname.endsWith("/companies/demo/journalEntries/7/attachments")).toBe(true);
+    expect(new URL(calls[0]!).search).toBe("");
+  });
+
   it("decodes the percent-encoded filename the widget sends before sanitising it", async () => {
     const { app, ticket } = setup();
     const res = await upload(app, PNG, { "x-ticket": ticket, "x-filename": "kvittering%20(1).png", "content-type": "image/png" });
