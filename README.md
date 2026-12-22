@@ -283,6 +283,17 @@ Operations by concept (`read` unless marked write):
   to look unusual cases up there first
 - `usage`: `my_usage` (your own pseudonymous monthly call counts on this
   server)
+- `unstable`: `unstable_probe_internal_api`. An experiment, not a feature.
+  Fiken's own screens use endpoints the public API does not have
+  (`https://fiken.no/data/foretak/...`), for example re-invoicing a
+  purchase to a customer. This read-only probe asks one of them (the
+  company's bank account list) with the connector's normal Fiken login and
+  reports only the outcome: HTTP status, content type, any redirect and
+  the item count. It returns no accounting data, follows no redirect and
+  writes nothing. It exists to find out whether the OAuth login is
+  accepted there at all. These endpoints are undocumented and can change
+  without notice; nothing may write through them until that is known and
+  decided
 
 The `update_*` operations (contact, product, invoice draft) read the
 current record, overlay the fields you give and write it back, since
