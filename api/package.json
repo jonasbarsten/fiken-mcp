@@ -16,7 +16,7 @@
     "@aws-sdk/lib-dynamodb": "3.1195.0",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@modelcontextprotocol/server": "2.6.0",
-    "hono": "4.13.16",
+    "hono": "5.0.3",
     "pdfjs-dist": "6.5.438",
     "zod": "4.6.7"
   },
